@@ -8,7 +8,12 @@ services:
     ports:
       - "8899:8080"
     environment:
+      # 密码保护开关：true = 免密码访问（默认，仅限可信局域网）；false = 启用密码保护。
       DISABLE_AUTH: "true"
+      # 启用密码保护：将上方 DISABLE_AUTH 改为 "false"，取消下方 PASSWORD 的注释，
+      # 并在本地部署配置中填写自己的强密码；免密码模式无需配置 PASSWORD。
+      # PASSWORD: "your-strong-password"
+      # 修改后请重新部署（重新创建容器），仅重启容器不会更新环境变量。
       DEFAULT_SOURCES: >-
         [
           {"name":"量子资源","url":"https://cj.lziapi.com/api.php/provide/vod"},
