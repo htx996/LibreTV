@@ -1,0 +1,85 @@
+name: sync-upstream
+
+# Sync source history without rewriting the fork's commits.
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: sync-upstream-main
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'htx996/LibreTV' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Fetch upstream and merge safely
+        id: sync
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch --no-tags https://github.com/LibreSpark/LibreTV.git refs/heads/main
+          upstream=$(git rev-parse FETCH_HEAD)
+          echo "Upstream: $upstream"
+          if git merge-base --is-ancestor "$upstream" HEAD; then
+            echo 'Already synchronized.'
+            echo 'updated=false' >> "$GITHUB_OUTPUT"
+            echo 'No upstream source changes.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          # Never force-push or automatically resolve conflicts.
+          if ! git merge --no-ff --no-commit "$upstream"; then
+            git diff --name-only --diff-filter=U
+            git merge --abort || true
+            echo '::error::Upstream merge needs manual conflict resolution; main was not changed.'
+            exit 1
+          fi
+
+          # Changes to workflows or the fork's authentication paths require review.
+          # The default GITHUB_TOKEN cannot reliably update workflow files.
+          protected=(
+            .github/workflows
+            src/lib/auth.ts
+            src/lib/api-guard.ts
+            src/app/api/auth/route.ts
+            src/app/api/status/route.ts
+            src/components/auth.tsx
+            src/lib/types.ts
+            docker-compose.yml
+          )
+          if ! git diff --cached --quiet HEAD -- "${protected[@]}"; then
+            git diff --cached --name-only HEAD -- "${protected[@]}"
+            git merge --abort
+            echo '::error::Upstream changes protected fork files; review manually to preserve passwordless mode and publication configuration. main was not changed.'
+            exit 1
+          fi
+
+          git commit -m "Merge upstream LibreSpark/LibreTV main ($upstream)"
+          # A competing update causes a normal push rejection, never a forced update.
+          git push origin HEAD:refs/heads/main
+          echo 'updated=true' >> "$GITHUB_OUTPUT"
+          echo "Merged upstream $upstream into main." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Trigger verified multi-architecture image publication
+        if: steps.sync.outputs.updated == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A GITHUB_TOKEN push does not start ordinary push workflows.
+          # Explicit workflow_dispatch starts the existing verify/build/merge pipeline.
+          gh workflow run docker-publish.yml --ref main --repo "$GITHUB_REPOSITORY"
+          echo 'Requested docker-publish on main.' >> "$GITHUB_STEP_SUMMARY"
