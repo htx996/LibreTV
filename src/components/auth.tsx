@@ -42,6 +42,7 @@ export function useAuth(): AuthContextValue {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [checked, setChecked] = useState(false);
   const [verified, setVerified] = useState(false);
+  const [authDisabled, setAuthDisabled] = useState(false);
   const [setupRequired, setSetupRequired] = useState(false);
   const [version, setVersion] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
@@ -56,7 +57,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then((s) => {
         if (cancelled) return;
         setVerified(s.verified);
-        setSetupRequired(!s.passwordRequired);
+        setAuthDisabled(s.authDisabled === true);
+        setSetupRequired(!s.passwordRequired && !s.authDisabled);
         setVersion(s.version);
         setChecked(true);
       })
@@ -71,24 +73,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(
     () =>
       onUnauthorized((event) => {
+        if (authDisabled) return;
         const setup = (event as CustomEvent).detail === 'setup';
         setSetupRequired(setup);
         setVerified(false);
         setModalOpen(true);
       }),
-    []
+    [authDisabled]
   );
 
-  const openLogin = useCallback(() => setModalOpen(true), []);
+  const openLogin = useCallback(() => { if (!authDisabled) setModalOpen(true); }, [authDisabled]);
 
   const logout = useCallback(async () => {
+    if (authDisabled) return;
     try {
       await api.logout();
     } finally {
       setVerified(false);
       toast('已退出登录', 'info');
     }
-  }, [toast]);
+  }, [toast, authDisabled]);
 
   const handleLoginSuccess = useCallback(async () => {
     setVerified(true);
@@ -117,7 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return (
     <AuthContext.Provider value={{ checked, verified, setupRequired, version, openLogin, logout }}>
       {children}
-      {modalOpen && (
+      {modalOpen && !authDisabled && (
         <LoginModal
           setupRequired={setupRequired}
           onSuccess={handleLoginSuccess}

@@ -16,6 +16,11 @@ export function getPassword(): string {
   return process.env.PASSWORD || '';
 }
 
+/** Explicit opt-in: missing PASSWORD never enables anonymous access. */
+export function isAuthDisabled(): boolean {
+  return process.env.DISABLE_AUTH === 'true';
+}
+
 export function isPasswordConfigured(): boolean {
   return getPassword().length > 0;
 }
@@ -74,6 +79,11 @@ export function sessionFromCookieHeader(cookieHeader: string | null): boolean {
     }
   }
   return false;
+}
+
+/** Authentication state for both the UI and protected API routes. */
+export function isRequestAuthenticated(cookieHeader: string | null): boolean {
+  return isAuthDisabled() || (isPasswordConfigured() && sessionFromCookieHeader(cookieHeader));
 }
 
 // —— 登录速率限制（内存实现，单实例部署足够；多实例可换 Redis） ——

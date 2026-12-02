@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { afterEach, beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
-import { SESSION_COOKIE, checkPassword, checkRateLimit, clearRateLimit, sessionFromCookieHeader, signSession, verifySession } from './auth';
+import { SESSION_COOKIE, checkPassword, checkRateLimit, clearRateLimit, isAuthDisabled, isRequestAuthenticated, sessionFromCookieHeader, signSession, verifySession } from './auth';
 
 /**
  * 会话鉴权单测：HMAC 签名/校验、过期、防篡改、密码恒定时间比较、登录限流。
@@ -123,5 +123,34 @@ describe('checkRateLimit', () => {
     expect(checkRateLimit('1.2.3.4')).toBe(false);
     clearRateLimit('1.2.3.4');
     expect(checkRateLimit('1.2.3.4')).toBe(true);
+  });
+});
+
+
+describe('explicit anonymous mode', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('allows anonymous access only when DISABLE_AUTH is exactly true', () => {
+    vi.stubEnv('PASSWORD', '');
+    vi.stubEnv('DISABLE_AUTH', 'true');
+    expect(isAuthDisabled()).toBe(true);
+    expect(isRequestAuthenticated(null)).toBe(true);
+    expect(checkPassword('')).toBe(false);
+    expect(sessionFromCookieHeader(null)).toBe(false);
+  });
+
+  it.each(['', 'false', '1', 'TRUE'])('fails closed with flag %s and no password', (flag) => {
+    vi.stubEnv('PASSWORD', '');
+    vi.stubEnv('DISABLE_AUTH', flag);
+    expect(isAuthDisabled()).toBe(false);
+    expect(isRequestAuthenticated(null)).toBe(false);
+    expect(isRequestAuthenticated(`${SESSION_COOKIE}=${signSession().token}`)).toBe(false);
+  });
+
+  it('restores password authentication when the flag is disabled', () => {
+    vi.stubEnv('PASSWORD', TEST_PASSWORD);
+    vi.stubEnv('DISABLE_AUTH', 'false');
+    expect(isRequestAuthenticated(null)).toBe(false);
+    expect(isRequestAuthenticated(`${SESSION_COOKIE}=${signSession().token}`)).toBe(true);
   });
 });

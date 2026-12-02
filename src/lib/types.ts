@@ -127,6 +127,8 @@ export interface BangumiCalendarResponse {
 export interface AuthStatusResponse {
   /** 服务器是否配置了 PASSWORD */
   passwordRequired: boolean;
+  /** 部署者显式开启免密码访问 */
+  authDisabled?: boolean;
   /** 当前会话是否已验证 */
   verified: boolean;
   version: string;
