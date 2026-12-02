@@ -27,7 +27,7 @@ LibreTV Next.js 迁移版：免费在线视频聚合搜索与观看平台。基�
 
 ## Fork 专用：局域网免密码模式
 
-Fork 镜像由本仓库 GitHub Actions 构建并发布到 `ghcr.io/htx996/libretv:latest`（首次构建及包可见性配置完成后方可拉取），不是上游 Docker Hub 镜像。启用免密码时请使用本 Fork 镜像。
+Fork 镜像由本仓库 GitHub Actions 构建并发布到 `ghcr.io/htx996/libretv:latest`。配置仓库 Actions secrets `DOCKER_USERNAME=hanfu1997` 和 `DOCKER_PASSWORD`（Docker Hub 具备写入权限的 Access Token）后，还会同步发布到 `docker.io/hanfu1997/libretv:latest`。首次发布及镜像可见性配置完成后方可拉取。启用免密码时请使用本 Fork 镜像，不要使用上游镜像。
 
 本 Fork 支持显式设置 `DISABLE_AUTH=true`，启用后无需输入 `PASSWORD` 即可访问首页、搜索及播放接口。默认关闭；未配置密码且未显式启用时仍拒绝访问。**仅用于可信局域网或已有独立访问控制的反向代理；不要公开暴露免鉴权服务。** SSRF、TLS 及原有播放源配置不变。
 

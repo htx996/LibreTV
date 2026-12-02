@@ -2,7 +2,7 @@ name: docker-sync-hub
 
 # 镜像标签对齐/补救工具：以**当前仓库** GHCR 包上某个版本 tag 的 digest 为源，
 # 把「主.次」与 latest 标签在 GHCR 侧补齐，并在配置了 Docker Hub 凭据的仓库
-# 同步到 docker.io/bestzwei/libretv，最后逐一校验一致。
+# 同步到 docker.io/hanfu1997/libretv，最后逐一校验一致。
 # 不重新构建，纯 registry 元数据操作，几秒完成。
 # 用途：
 # - 主流程 merge 打标签不完整时的补救（如 v2.12.5/v2.12.6 只打上了版本号 tag）；
@@ -24,14 +24,14 @@ permissions:
 
 env:
   REGISTRY: ghcr.io
-  DOCKERHUB_IMAGE: docker.io/bestzwei/libretv
+  DOCKERHUB_IMAGE: docker.io/hanfu1997/libretv
 
 jobs:
   sync:
     runs-on: ubuntu-latest
     env:
-      # Docker Hub 凭据仅在配置了的仓库（upstream）存在；fork 仓库跳过 DH 侧
-      HAS_DOCKERHUB_CREDS: ${{ secrets.DOCKER_PASSWORD != '' }}
+      # 仅本 Fork 使用本人 Docker Hub 凭据，避免误发布
+      HAS_DOCKERHUB_CREDS: ${{ github.repository == 'htx996/LibreTV' && secrets.DOCKER_USERNAME == 'hanfu1997' && secrets.DOCKER_PASSWORD != '' }}
     steps:
       - uses: docker/setup-buildx-action@v3
 
@@ -51,9 +51,11 @@ jobs:
           password: ${{ secrets.DOCKER_PASSWORD }}
 
       - name: 以版本 digest 为源补齐标签
+        env:
+          VERSION_INPUT: ${{ inputs.tag }}
         run: |
           ghcr_image="${REGISTRY}/${GITHUB_REPOSITORY,,}"
-          version="${{ inputs.tag }}"
+          version="$VERSION_INPUT"
           version="${version#v}"
           if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::版本号格式应为 主.次.修订（如 2.12.6），收到：${version}"
@@ -83,9 +85,11 @@ jobs:
           fi
 
       - name: 校验全部标签 digest 一致
+        env:
+          VERSION_INPUT: ${{ inputs.tag }}
         run: |
           ghcr_image="${REGISTRY}/${GITHUB_REPOSITORY,,}"
-          version="${{ inputs.tag }}"
+          version="$VERSION_INPUT"
           version="${version#v}"
           minor="${version%.*}"
           src=$(docker buildx imagetools inspect "${ghcr_image}:${version}" --format '{{.Manifest.Digest}}')
