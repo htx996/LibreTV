@@ -27,6 +27,17 @@ LibreTV Next.js 迁移版：免费在线视频聚合搜索与观看平台。基�
 
 ## Fork 专用：局域网免密码模式
 
+### NAS 一键部署（飞牛等 Docker 环境）
+
+另提供独立的 [`docker-compose.nas.yml`](./docker-compose.nas.yml)，默认使用本 Fork Docker Hub 镜像、8899 端口、显式免密码模式及部署者先前配置的 24 个第三方点播 API 地址。第三方地址未经重新测活或授权核实，不保证可用；仅使用有权访问的来源，必要时删除对应条目。请将服务限制在可信局域网，不做公网端口映射。
+
+```bash
+docker compose -f docker-compose.nas.yml pull
+docker compose -f docker-compose.nas.yml up -d
+```
+
+默认通用 `docker-compose.yml` 不受此模板影响。NAS 已有同名容器时，请在原 Compose 项目中更新配置并重新部署，避免重复创建容器。
+
 ### 版本同步
 
 版本号与上游 `package.json` 保持一致，网页 `/api/status` 和底部显示同一版本号。每次 main 构建通过后，GHCR 和 Docker Hub 发布 `latest`、完整上游版本号（例如 `2.24.1`）、稳定版本的主次版本号（例如 `2.24`）和 `sha-<完整提交 SHA>`。同一个上游版本上的 Fork 修改会更新版本标签；如需精确回退，请固定提交 SHA 标签或镜像 digest。同步上游时校验合并后的版本号与上游一致；遇到冲突仍停止。Docker Hub 发布需要配置对应 Secrets。

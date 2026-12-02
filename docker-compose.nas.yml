@@ -1,0 +1,44 @@
+# NAS 独立部署模板（仅可信局域网，禁止直接暴露公网）
+# 第三方预置地址来自部署者的既有清单；可用性、来源授权和内容合法性未经核实。
+# 请仅保留拥有访问和使用权限的来源；也可将 DEFAULT_SOURCES 改成 '[]'。
+services:
+  libretv:
+    image: hanfu1997/libretv:latest
+    container_name: libretv
+    ports:
+      - "8899:8080"
+    environment:
+      DISABLE_AUTH: "true"
+      DEFAULT_SOURCES: >-
+        [
+          {"name":"量子资源","url":"https://cj.lziapi.com/api.php/provide/vod"},
+          {"name":"非凡资源","url":"https://cj.ffzyapi.com/api.php/provide/vod"},
+          {"name":"黑木耳资源","url":"https://www.heimuer.tv/api.php/provide/vod"},
+          {"name":"豪华资源","url":"https://hhzyapi.com/api.php/provide/vod"},
+          {"name":"卧龙资源","url":"https://collect.wolongzyw.com/api.php/provide/vod"},
+          {"name":"红牛资源","url":"https://www.hongniuzy2.com/api.php/provide/vod"},
+          {"name":"索尼资源","url":"https://suoniapi.com/api.php/provide/vod"},
+          {"name":"暴风资源","url":"https://bfzyapi.com/api.php/provide/vod"},
+          {"name":"极速资源","url":"https://jszyapi.com/api.php/provide/vod"},
+          {"name":"无尽资源","url":"https://api.wujinapi.com/api.php/provide/vod"},
+          {"name":"百度云资源","url":"https://api.apibdzy.com/api.php/provide/vod"},
+          {"name":"光速资源","url":"https://api.guangsuapi.com/api.php/provide/vod"},
+          {"name":"360资源","url":"https://360zyzz.com/api.php/provide/vod"},
+          {"name":"虎牙资源","url":"https://www.huyaapi.com/api.php/provide/vod"},
+          {"name":"新浪资源","url":"https://api.xinlangapi.com/xinlangapi.php/provide/vod"},
+          {"name":"速播资源","url":"https://subocaiji.com/api.php/provide/vod"},
+          {"name":"如意资源","url":"https://cj.rycjapi.com/api.php/provide/vod"},
+          {"name":"电影天堂","url":"https://caiji.dyttzyapi.com/api.php/provide/vod"},
+          {"name":"天涯资源","url":"https://tyyszy.com/api.php/provide/vod"},
+          {"name":"华为吧资源","url":"https://cjhwba.com/api.php/provide/vod"},
+          {"name":"魔爪资源","url":"https://mozhuazy.com/api.php/provide/vod"},
+          {"name":"魔都资源","url":"https://www.mdzyapi.com/api.php/provide/vod"},
+          {"name":"樱花资源","url":"https://m3u8.apiyhzy.com/api.php/provide/vod"},
+          {"name":"iKun资源","url":"https://ikunzyapi.com/api.php/provide/vod"}
+        ]
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
