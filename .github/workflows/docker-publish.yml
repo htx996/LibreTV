@@ -1,6 +1,6 @@
 name: docker-publish
 
-# 推送版本 tag（如 v2.0.1）时自动构建并发布镜像到 GHCR 与 Docker Hub；
+# main 更新或推送版本 tag 时构建并发布；镜像版本始终从 package.json 读取。
 # 也可在 Actions 页面手动触发。
 # GHCR 使用内置 GITHUB_TOKEN，无需配置 secrets；Docker Hub 需在仓库
 # Settings → Secrets and variables → Actions 配置 DOCKER_USERNAME 与
@@ -39,12 +39,28 @@ jobs:
     # Fork main builds its own GHCR image; upstream retains tag/manual behavior.
     if: github.repository == 'htx996/LibreTV' || github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      minor: ${{ steps.version.outputs.minor }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+
+      - name: 读取与校验上游版本号
+        id: version
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const version = require('./package.json').version;
+          if (typeof version !== 'string' || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version) || version.length > 128) {
+            throw new Error('Invalid Docker-compatible upstream version: ' + version);
+          }
+          const minor = version.split('.').slice(0, 2).join('.');
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\nminor=${minor}\n`);
+          NODE
 
       # tag 触发时强制 tag 与 package.json 版本一致，避免镜像标签与 /api/status 返回值不一致
       - name: 校验 tag 与 package.json 版本一致
@@ -85,15 +101,17 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # tag v2.0.1 → 2.0.1 / 2.0 / latest 三个标签（在 merge job 里统一打）
+      # 版本号来自 package.json：main 和手动触发也生成正式版本标签。
       - id: meta
         uses: docker/metadata-action@v5
         with:
+          flavor: latest=false
           images: ${{ steps.image.outputs.name }}
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest
+            type=raw,value=${{ needs.verify.outputs.version }}
+            type=raw,value=${{ needs.verify.outputs.minor }},enable=${{ !contains(needs.verify.outputs.version, '-') }}
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=sha,format=long
 
       # 按架构各推一个镜像层（无 tag，由 digest 标识），标签在 merge 阶段合并
       - id: build
@@ -121,7 +139,7 @@ jobs:
           retention-days: 1
 
   merge:
-    needs: build
+    needs: [verify, build]
     runs-on: ubuntu-latest
     env:
       # secrets 上下文不能直接用于 step 的 if（Unrecognized named-value），
@@ -159,22 +177,26 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v5
         with:
+          flavor: latest=false
           images: ${{ steps.image.outputs.name }}
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest
+            type=raw,value=${{ needs.verify.outputs.version }}
+            type=raw,value=${{ needs.verify.outputs.minor }},enable=${{ !contains(needs.verify.outputs.version, '-') }}
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=sha,format=long
 
       # 与 GHCR 同一组标签规则；标签在各自的 imagetools create 里使用
       - id: meta-hub
         if: env.HAS_DOCKERHUB_CREDS == 'true'
         uses: docker/metadata-action@v5
         with:
+          flavor: latest=false
           images: ${{ env.DOCKERHUB_IMAGE }}
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest
+            type=raw,value=${{ needs.verify.outputs.version }}
+            type=raw,value=${{ needs.verify.outputs.minor }},enable=${{ !contains(needs.verify.outputs.version, '-') }}
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=sha,format=long
 
       # 纯 registry 元数据操作：把 build job 已推上来的两个架构 digest
       # 组装成多架构 manifest 并打标签。不要在这里用 build-push-action——

@@ -68,6 +68,15 @@ jobs:
             exit 1
           fi
 
+          # Fork uses the exact upstream version, never a separate version counter.
+          upstream_version=$(git show "$upstream:package.json" | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')
+          merged_version=$(node -p "require('./package.json').version")
+          if [ "$upstream_version" != "$merged_version" ]; then
+            git merge --abort
+            echo '::error::Merged package.json version does not match upstream; main was not changed.'
+            exit 1
+          fi
+          echo "Upstream version: $upstream_version" >> "$GITHUB_STEP_SUMMARY"
           git commit -m "Merge upstream LibreSpark/LibreTV main ($upstream)"
           # A competing update causes a normal push rejection, never a forced update.
           git push origin HEAD:refs/heads/main
