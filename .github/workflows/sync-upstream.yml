@@ -58,7 +58,6 @@ jobs:
             src/app/api/auth/route.ts
             src/app/api/status/route.ts
             src/components/auth.tsx
-            src/lib/types.ts
             docker-compose.yml
           )
           if ! git diff --cached --quiet HEAD -- "${protected[@]}"; then
